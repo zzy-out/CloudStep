@@ -1,5 +1,7 @@
 # CloudStep · 云阶课堂
 
+简体中文 · [English](README.en.md)
+
 CloudStep 是一套面向小班教学的开源学习管理系统（LMS）。
 
 **产品需求 V1.1 · 教学、考试与实时课堂**

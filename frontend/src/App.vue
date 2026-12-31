@@ -54,6 +54,11 @@ import Landscape from './Landscape.vue'
 import Teaching from './Teaching.vue'
 import Tasks from './Tasks.vue'
 import Exams from './Exams.vue'
+const language = ref(localStorage.getItem('cloudstep-language') || 'zh')
+function switchLanguage() {
+  language.value = language.value === 'zh' ? 'en' : 'zh'
+  localStorage.setItem('cloudstep-language', language.value)
+}
 const Live = defineAsyncComponent(() => import('./Live.vue'))
 const username = ref(''),
   password = ref(''),
@@ -63,8 +68,8 @@ const username = ref(''),
 const error = ref(''),
   drawer = ref(false)
 const links = computed(() => [
-  { id: 'home', title: '首页', icon: LayoutGrid },
-  { id: 'schedule', title: '课程表', icon: CalendarDays },
+  { id: 'home', title: language.value === 'en' ? 'Home' : '首页', icon: LayoutGrid },
+  { id: 'schedule', title: language.value === 'en' ? 'Schedule' : '课程表', icon: CalendarDays },
   { id: 'courses', title: student.value ? '我的课程' : '课程管理', icon: BookOpen },
   ...(!student.value ? [{ id: 'classes', title: '班级管理', icon: UsersRound }] : []),
   ...(admin.value
@@ -219,29 +224,30 @@ function closeRoom() {
       </aside>
       <section class="login-body">
         <form @submit.prevent="login" class="auth">
+        <button type="button" class="language-switch" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
           <div class="brand">
             <span class="mark"><GraduationCap /></span><span class="brand-name">CloudStep<small>云阶课堂</small></span>
           </div>
-          <h1>欢迎回来</h1>
-          <p>使用学校或机构提供的账号登录</p>
-          <label for="username">账号</label>
+          <h1>{{ language === 'en' ? 'Welcome back' : '欢迎回来' }}</h1>
+          <p>{{ language === 'en' ? 'Sign in with your school or organization account' : '使用学校或机构提供的账号登录' }}</p>
+          <label for="username">{{ language === 'en' ? 'Username' : '账号' }}</label>
           <div class="input">
             <UserRound /><input
               id="username"
               required
-              placeholder="请输入账号"
+              :placeholder="language === 'en' ? 'Enter your username' : '请输入账号'"
               v-model="username"
               autocomplete="username"
             />
           </div>
-          <label for="password">密码</label>
+          <label for="password">{{ language === 'en' ? 'Password' : '密码' }}</label>
           <div class="input">
             <LockKeyhole /><input
               id="password"
               required
               v-model="password"
               :type="show ? 'text' : 'password'"
-              placeholder="请输入密码"
+              :placeholder="language === 'en' ? 'Enter your password' : '请输入密码'"
               autocomplete="current-password"
             />
             <button
@@ -255,9 +261,9 @@ function closeRoom() {
           </div>
           <p role="alert" class="error" v-if="error">{{ error }}</p>
           <button class="primary login-btn" :disabled="busy">
-            {{ busy ? '正在登录…' : '登录' }}<ArrowRight />
+            {{ busy ? (language === 'en' ? 'Signing in…' : '正在登录…') : (language === 'en' ? 'Sign in' : '登录') }}<ArrowRight />
           </button>
-          <p class="help">忘记密码？请联系管理员重置</p>
+          <p class="help">{{ language === 'en' ? 'Forgot your password? Contact your administrator.' : '忘记密码？请联系管理员重置' }}</p>
         </form>
       </section>
     </main>
@@ -282,6 +288,7 @@ function closeRoom() {
       </aside>
       <div class="workspace">
         <header class="top">
+        <button type="button" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
           <button class="mobile icon" aria-label="菜单" @click="drawer = true"><Menu /></button>
           <strong>{{ current.title }}</strong>
           <div class="spacer"></div>
