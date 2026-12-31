@@ -1,3 +1,4 @@
+import { locale, t } from './locale'
 import { computed, ref, shallowRef } from 'vue'
 
 export type Row = Record<string, any>
@@ -6,12 +7,14 @@ export const me = ref<User>()
 export const teacher = computed(() => me.value?.role === 'TEACHER')
 export const admin = computed(() => me.value?.role === 'ADMIN')
 export const student = computed(() => me.value?.role === 'STUDENT')
-export const roleNames = { ADMIN: '管理员', TEACHER: '教师', STUDENT: '学生' }
+export const roleNames = computed(() => ({ ADMIN: t('管理员'), TEACHER: t('教师'), STUDENT: t('学生') }))
 export const name = computed(() => me.value?.display_name || me.value?.username)
 sessionStorage.removeItem('lms-token')
 let sessionVersion = 0
 export const sessionEpoch = () => sessionVersion
-export function sessionChanged() { sessionVersion++ }
+export function sessionChanged() {
+  sessionVersion++
+}
 export const notice = ref('')
 let timer: number
 export function notify(message: string) {
@@ -47,33 +50,35 @@ async function request(path: string, method: string, body?: unknown) {
     body: form ? body : JSON.stringify(body),
     signal: AbortSignal.timeout(60000),
   }).catch(() => {
-    throw new ApiError(0, '连接失败，请检查网络后重试')
+    throw new ApiError(0, t('连接失败，请检查网络后重试'))
   })
   if (response.ok) return response
   const code = response.status
   const info = await response.json().catch(() => ({}))
   if (code === 401 && path !== '/login' && key === sessionEpoch()) clearSession()
   const messages: Record<number, string> = {
-    400: '请检查输入内容和时间范围',
-    401: path === '/login' ? '账号或密码错误' : '登录已失效，请重新登录',
-    403: '没有操作权限或课堂连接已失效',
-    404: '记录不存在或已删除',
-    409: '状态已变化或记录重复，请刷新后重试',
-    429: '请求过多，请稍后重试',
-    410: '课堂已结束',
-    413: '文件过大，单个文件最多 25 MB',
-    503: '课堂服务暂时不可用',
+    400: t('请检查输入内容和时间范围'),
+    401: path === '/login' ? t('账号或密码错误') : t('登录已失效，请重新登录'),
+    403: t('没有操作权限或课堂连接已失效'),
+    404: t('记录不存在或已删除'),
+    409: t('状态已变化或记录重复，请刷新后重试'),
+    429: t('请求过多，请稍后重试'),
+    410: t('课堂已结束'),
+    413: t('文件过大，单个文件最多 25 MB'),
+    503: t('课堂服务暂时不可用'),
   }
   const conflict = info.conflicts
     ?.map((c: Row) =>
       c.starts
         ? date(c.starts)
-        : ({ lesson: '课次', exam: '考试', homework: '作业' } as Row)[c.kind] + ' #' + c.id,
+        : ({ lesson: t('课次'), exam: t('考试'), homework: t('作业') } as Row)[c.kind] + ' #' + c.id,
     )
-    .join('、')
+    .join(locale.value === 'en-US' ? ', ' : '、')
   throw new ApiError(
     code,
-    conflict ? '存在冲突或未结束的安排：' + conflict : messages[code] || '服务暂时不可用，请稍后重试',
+    conflict
+      ? t('存在冲突或未结束的安排：') + conflict
+      : messages[code] || t('服务暂时不可用，请稍后重试'),
   )
 }
 export async function api<T = Row>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -104,11 +109,11 @@ export async function download(file: Row, preview = false) {
   }
 }
 export function report(e: unknown) {
-  notify(e instanceof Error ? e.message : '操作未完成')
+  notify(e instanceof Error ? e.message : t('操作未完成'))
 }
 export function date(value: string) {
   return value
-    ? new Date(value).toLocaleString('zh-CN', {
+    ? new Date(value).toLocaleString(locale.value, {
         month: '2-digit',
         day: '2-digit',
         hour: '2-digit',
@@ -155,22 +160,22 @@ export async function refresh() {
     if (current === loadId) loading.value = false
   }
 }
-export const statuses: Row = {
-  PLANNED: '未开始',
-  LIVE: '上课中',
-  ENDED: '已结束',
-  CANCELLED: '已取消',
-  OPEN: '进行中',
-  ABSENT: '未参加',
-  STARTED: '答题中',
-  SUBMITTED: '已交卷',
-  SCHEDULED: '未开始',
-  GRADING: '评分中',
-  NOT_STARTED: '未开始',
-  GRADED: '已批改',
-  MISSING: '未提交',
-  PENDING: '待批改',
-}
+export const statuses: Row = computed(() => ({
+  PLANNED: t('未开始'),
+  LIVE: t('上课中'),
+  ENDED: t('已结束'),
+  CANCELLED: t('已取消'),
+  OPEN: t('进行中'),
+  ABSENT: t('未参加'),
+  STARTED: t('答题中'),
+  SUBMITTED: t('已交卷'),
+  SCHEDULED: t('未开始'),
+  GRADING: t('评分中'),
+  NOT_STARTED: t('未开始'),
+  GRADED: t('已批改'),
+  MISSING: t('未提交'),
+  PENDING: t('待批改'),
+}))
 export const page = ref(location.hash.slice(1) || 'home')
 export function go(key: string) {
   location.hash = key

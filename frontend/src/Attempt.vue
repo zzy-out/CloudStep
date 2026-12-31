@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language, locale, switchLanguage, t } from './locale'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { Clock3, X } from 'lucide-vue-next'
 import { api, ApiError, report, notify, date, type Row } from './api'
@@ -19,7 +20,8 @@ const time = computed(() =>
     .map((v) => String(v).padStart(2, '0'))
     .join(':'),
 )
-const letters = (items: number[]) => items.map((i) => String.fromCharCode(65 + i)).join('、') || '未答'
+const letters = (items: number[]) =>
+  items.map((i) => String.fromCharCode(65 + i)).join(locale.value === 'en-US' ? ', ' : '、') || t('未答')
 let end = 0,
   interval: number,
   expired = false
@@ -55,7 +57,7 @@ async function save(i: number) {
   } catch (e) {
     offline.value = true
     if (e instanceof ApiError && e.status === 409) {
-      notify('答案版本已变化，请恢复服务器答卷后核对')
+      notify(t('答案版本已变化，请恢复服务器答卷后核对'))
     }
   } finally {
     saving.delete(i)
@@ -81,20 +83,22 @@ function retry() {
   else for (const i of dirty.value) void save(i)
 }
 function restore() {
-  if (!dirty.value.size || confirm('这将覆盖未同步的选择。确认恢复服务器答卷？')) void load('attempt')
+  if (!dirty.value.size || confirm(t('这将覆盖未同步的选择。确认恢复服务器答卷？'))) void load('attempt')
 }
 async function submit() {
   if (dirty.value.size) {
     retry()
-    return notify('请等待答案同步完成后交卷')
+    return notify(t('请等待答案同步完成后交卷'))
   }
   const left = record.value!.questions.filter((q: Row) => !q.answer.choices.length).length
-  if (confirm('还有 ' + left + ' 题未答，交卷后无法修改。确认交卷？')) await load('submit')
+  if (confirm(t('还有 ') + left + t(' 题未答，交卷后无法修改。确认交卷？'))) await load('submit')
 }
 function exit() {
   if (
     !finished.value &&
-    !confirm(dirty.value.size ? '有未保存的答案，确定退出？' : '退出后计时继续，可以稍后返回。确定退出？')
+    !confirm(
+      dirty.value.size ? t('有未保存的答案，确定退出？') : t('退出后计时继续，可以稍后返回。确定退出？'),
+    )
   )
     return
   emit('exit')
@@ -130,37 +134,47 @@ onUnmounted(() => {
 <template>
   <section class="fullscreen exam">
     <header class="top">
+      <button type="button" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
       <b>{{ exam.title }}</b
       ><span class="spacer" />
       <template v-if="!finished && record">
-        <small>{{ offline ? '未同步' : dirty.size ? '正在保存' : '已保存' }}</small>
-        <button v-if="offline" class="link" @click="retry">重试</button>
-        <button v-if="offline" @click="restore">恢复服务器答卷</button>
+        <small>{{ offline ? t('未同步') : dirty.size ? t('正在保存') : t('已保存') }}</small>
+        <button v-if="offline" class="link" @click="retry">{{ t('重试') }}</button>
+        <button v-if="offline" @click="restore">{{ t('恢复服务器答卷') }}</button>
         <b class="tools"><Clock3 />{{ time }}</b>
       </template>
-      <button @click="exit" aria-label="退出考试"><X /></button>
+      <button @click="exit" :aria-label="t('退出考试')"><X /></button>
     </header>
     <div v-if="record" class="content">
       <div v-if="finished" class="panel">
-        <h2>考试成绩</h2>
-        <h1>{{ record.attempt.score }} / {{ record.maximum }} 分</h1>
-        <p v-if="!record.questions.length">考试统一结束后可查看解析 · {{ date(exam.ends) }}</p>
+        <h2>{{ t('考试成绩') }}</h2>
+        <h1>{{ record.attempt.score }} / {{ record.maximum }} {{ t('分') }}</h1>
+        <p v-if="!record.questions.length">{{ t('考试统一结束后可查看解析 ·') }} {{ date(exam.ends) }}</p>
         <div v-for="(q, i) in record.questions" :key="i" class="block">
-          <b>{{ Number(i) + 1 }}. {{ q.prompt }} · {{ q.earned }} / {{ q.points }} 分</b>
-          <p v-for="(op, k) in q.options" :key="k">{{ letters([Number(k)]) }}. {{ op }}</p>
-          <p>我的答案 {{ letters(q.answer.choices) }}　正确答案 {{ letters(q.correct) }}</p>
+          <b>{{ Number(i) + 1 }}. {{ q.prompt }} · {{ q.earned }} / {{ q.points }} {{ t('分') }}</b>
+          <p v-for="(op, k) in q.options" :key="k">
+            {{ letters([Number(k)]) }}. {{ q.kind === 'BOOLEAN' ? t(op) : op }}
+          </p>
+          <p>
+            {{ t('我的答案') }} {{ letters(q.answer.choices) }}　{{ t('正确答案') }}
+            {{ letters(q.correct) }}
+          </p>
           <p>{{ q.explanation }}</p>
         </div>
-        <button class="primary" @click="exit">返回考试列表</button>
+        <button class="primary" @click="exit">{{ t('返回考试列表') }}</button>
       </div>
       <div class="columns" v-else-if="current">
         <section class="panel stack">
           <small
-            >第 {{ index + 1 }} 题 ·
+            >{{ t('第') }} {{ index + 1 }} {{ t('题 ·') }}
             {{
-              current.kind === 'MULTIPLE' ? '多选题' : current.kind === 'BOOLEAN' ? '判断题' : '单选题'
+              current.kind === 'MULTIPLE'
+                ? t('多选题')
+                : current.kind === 'BOOLEAN'
+                  ? t('判断题')
+                  : t('单选题')
             }}
-            · {{ current.points }} 分</small
+            · {{ current.points }} {{ t('分') }}</small
           >
           <h2>{{ current.prompt }}</h2>
           <button
@@ -171,21 +185,21 @@ onUnmounted(() => {
             @click="choose(Number(i))"
           >
             <b>{{ letters([Number(i)]) }}</b
-            >{{ op }}
+            >{{ current.kind === 'BOOLEAN' ? t(op) : op }}
           </button>
           <div class="tools">
-            <button class="outline" :disabled="!index" @click="index--">上一题</button>
+            <button class="outline" :disabled="!index" @click="index--">{{ t('上一题') }}</button>
             <button
               class="primary push"
               :disabled="index + 1 === record.questions.length"
               @click="index++"
             >
-              下一题
+              {{ t('下一题') }}
             </button>
           </div>
         </section>
         <section class="panel stack">
-          <h2>答题卡</h2>
+          <h2>{{ t('答题卡') }}</h2>
           <div class="tools wrap">
             <button
               v-for="(q, i) in record.questions"
@@ -196,7 +210,7 @@ onUnmounted(() => {
               {{ Number(i) + 1 }}
             </button>
           </div>
-          <button class="primary" :disabled="busy || !remaining" @click="submit">交卷</button>
+          <button class="primary" :disabled="busy || !remaining" @click="submit">{{ t('交卷') }}</button>
         </section>
       </div>
     </div>

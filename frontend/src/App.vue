@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language, locale, switchLanguage, t } from './locale'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import {
   ArrowRight,
@@ -54,11 +55,6 @@ import Landscape from './Landscape.vue'
 import Teaching from './Teaching.vue'
 import Tasks from './Tasks.vue'
 import Exams from './Exams.vue'
-const language = ref(localStorage.getItem('cloudstep-language') || 'zh')
-function switchLanguage() {
-  language.value = language.value === 'zh' ? 'en' : 'zh'
-  localStorage.setItem('cloudstep-language', language.value)
-}
 const Live = defineAsyncComponent(() => import('./Live.vue'))
 const username = ref(''),
   password = ref(''),
@@ -68,19 +64,19 @@ const username = ref(''),
 const error = ref(''),
   drawer = ref(false)
 const links = computed(() => [
-  { id: 'home', title: language.value === 'en' ? 'Home' : '首页', icon: LayoutGrid },
-  { id: 'schedule', title: language.value === 'en' ? 'Schedule' : '课程表', icon: CalendarDays },
-  { id: 'courses', title: student.value ? '我的课程' : '课程管理', icon: BookOpen },
-  ...(!student.value ? [{ id: 'classes', title: '班级管理', icon: UsersRound }] : []),
+  { id: 'home', title: t('首页'), icon: LayoutGrid },
+  { id: 'schedule', title: t('课程表'), icon: CalendarDays },
+  { id: 'courses', title: student.value ? t('我的课程') : t('课程管理'), icon: BookOpen },
+  ...(!student.value ? [{ id: 'classes', title: t('班级管理'), icon: UsersRound }] : []),
   ...(admin.value
-    ? [{ id: 'users', title: '账号管理', icon: Contact }]
+    ? [{ id: 'users', title: t('账号管理'), icon: Contact }]
     : [
-        { id: 'lessons', title: '课堂与考勤', icon: Video },
-        { id: 'homework', title: student.value ? '我的作业' : '作业管理', icon: NotebookPen },
-        ...(teacher.value ? [{ id: 'papers', title: '题库与试卷', icon: LibraryBig }] : []),
-        { id: 'exams', title: teacher.value ? '考试管理' : '在线考试', icon: ClipboardList },
+        { id: 'lessons', title: t('课堂与考勤'), icon: Video },
+        { id: 'homework', title: student.value ? t('我的作业') : t('作业管理'), icon: NotebookPen },
+        ...(teacher.value ? [{ id: 'papers', title: t('题库与试卷'), icon: LibraryBig }] : []),
+        { id: 'exams', title: teacher.value ? t('考试管理') : t('在线考试'), icon: ClipboardList },
       ]),
-  { id: 'profile', title: '个人中心', icon: CircleUserRound },
+  { id: 'profile', title: t('个人中心'), icon: CircleUserRound },
 ])
 const current = computed(() => links.value.find((l) => l.id === page.value) || links.value[0])
 watch(page, () => {
@@ -126,17 +122,17 @@ const metrics = computed(() => [
   {
     id: 'courses',
     icon: BookOpen,
-    title: student.value ? '我的课程' : '课程总数',
+    title: student.value ? t('我的课程') : t('课程总数'),
     total: courses.value.length,
   },
-  { id: 'schedule', icon: CalendarDays, title: '今日课次', total: upcoming.value.length },
+  { id: 'schedule', icon: CalendarDays, title: t('今日课次'), total: upcoming.value.length },
   ...(admin.value
-    ? [{ id: 'users', icon: UsersRound, title: '账号总数', total: data.value.users?.length }]
+    ? [{ id: 'users', icon: UsersRound, title: t('账号总数'), total: data.value.users?.length }]
     : [
         {
           id: 'homework',
           icon: NotebookPen,
-          title: student.value ? '待交作业' : '已布置作业',
+          title: student.value ? t('待交作业') : t('已布置作业'),
           total: data.value.homework?.filter(
             (h) => !student.value || (!h.revision && new Date(h.deadline).getTime() > Date.now()),
           ).length,
@@ -144,7 +140,7 @@ const metrics = computed(() => [
         {
           id: 'exams',
           icon: FileCheck2,
-          title: student.value ? '待考场次' : '已发布考试',
+          title: student.value ? t('待考场次') : t('已发布考试'),
           total: data.value.exams?.filter(
             (e) => !student.value || ['OPEN', 'STARTED', 'SCHEDULED'].includes(e.status),
           ).length,
@@ -186,7 +182,7 @@ async function logout() {
   try {
     await api('/logout', 'POST')
   } catch {
-    notify('已退出本机登录')
+    notify(t('已退出本机登录'))
   } finally {
     clearSession()
     username.value = ''
@@ -215,45 +211,53 @@ function closeRoom() {
       <aside class="cover">
         <Landscape />
         <div class="brand">
-          <span class="mark"><GraduationCap /></span><span class="brand-name">CloudStep<small>云阶课堂</small></span>
+          <span class="mark"><GraduationCap /></span
+          ><span class="brand-name"
+            >CloudStep<small>{{ t('云阶课堂') }}</small></span
+          >
         </div>
         <div class="caption">
-          <p>在线学习平台</p>
-          <h1>山海之间，课堂相见。</h1>
+          <p>{{ t('在线学习平台') }}</p>
+          <h1>{{ t('山海之间，课堂相见。') }}</h1>
         </div>
       </aside>
       <section class="login-body">
         <form @submit.prevent="login" class="auth">
-        <button type="button" class="language-switch" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
+          <button type="button" class="language-switch" @click="switchLanguage">
+            {{ language === 'zh' ? 'English' : '中文' }}
+          </button>
           <div class="brand">
-            <span class="mark"><GraduationCap /></span><span class="brand-name">CloudStep<small>云阶课堂</small></span>
+            <span class="mark"><GraduationCap /></span
+            ><span class="brand-name"
+              >CloudStep<small>{{ t('云阶课堂') }}</small></span
+            >
           </div>
-          <h1>{{ language === 'en' ? 'Welcome back' : '欢迎回来' }}</h1>
-          <p>{{ language === 'en' ? 'Sign in with your school or organization account' : '使用学校或机构提供的账号登录' }}</p>
-          <label for="username">{{ language === 'en' ? 'Username' : '账号' }}</label>
+          <h1>{{ t('欢迎回来') }}</h1>
+          <p>{{ t('使用学校或机构提供的账号登录') }}</p>
+          <label for="username">{{ t('登录账号') }}</label>
           <div class="input">
             <UserRound /><input
               id="username"
               required
-              :placeholder="language === 'en' ? 'Enter your username' : '请输入账号'"
+              :placeholder="t('请输入账号')"
               v-model="username"
               autocomplete="username"
             />
           </div>
-          <label for="password">{{ language === 'en' ? 'Password' : '密码' }}</label>
+          <label for="password">{{ t('密码') }}</label>
           <div class="input">
             <LockKeyhole /><input
               id="password"
               required
               v-model="password"
               :type="show ? 'text' : 'password'"
-              :placeholder="language === 'en' ? 'Enter your password' : '请输入密码'"
+              :placeholder="t('请输入密码')"
               autocomplete="current-password"
             />
             <button
               type="button"
               class="icon"
-              :aria-label="show ? '隐藏密码' : '显示密码'"
+              :aria-label="show ? t('隐藏密码') : t('显示密码')"
               @click="show = !show"
             >
               <EyeOff v-if="show" /><Eye v-else />
@@ -261,9 +265,9 @@ function closeRoom() {
           </div>
           <p role="alert" class="error" v-if="error">{{ error }}</p>
           <button class="primary login-btn" :disabled="busy">
-            {{ busy ? (language === 'en' ? 'Signing in…' : '正在登录…') : (language === 'en' ? 'Sign in' : '登录') }}<ArrowRight />
+            {{ busy ? t('正在登录…') : t('登录') }}<ArrowRight />
           </button>
-          <p class="help">{{ language === 'en' ? 'Forgot your password? Contact your administrator.' : '忘记密码？请联系管理员重置' }}</p>
+          <p class="help">{{ t('忘记密码？请联系管理员重置') }}</p>
         </form>
       </section>
     </main>
@@ -272,7 +276,10 @@ function closeRoom() {
       <div v-if="drawer" class="shade" @click="drawer = false"></div>
       <aside class="sidebar" :class="{ open: drawer }">
         <div class="brand">
-          <span class="mark"><GraduationCap /></span><span class="brand-name">CloudStep<small>云阶课堂</small></span>
+          <span class="mark"><GraduationCap /></span
+          ><span class="brand-name"
+            >CloudStep<small>{{ t('云阶课堂') }}</small></span
+          >
         </div>
         <nav>
           <a
@@ -284,15 +291,17 @@ function closeRoom() {
             ><component :is="l.icon" />{{ l.title }}</a
           >
         </nav>
-        <button class="logout" @click="logout"><LogOut />退出登录</button>
+        <button class="logout" @click="logout"><LogOut />{{ t('退出登录') }}</button>
       </aside>
       <div class="workspace">
         <header class="top">
-        <button type="button" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
-          <button class="mobile icon" aria-label="菜单" @click="drawer = true"><Menu /></button>
+          <button type="button" @click="switchLanguage">
+            {{ language === 'zh' ? 'English' : '中文' }}
+          </button>
+          <button class="mobile icon" :aria-label="t('菜单')" @click="drawer = true"><Menu /></button>
           <strong>{{ current.title }}</strong>
           <div class="spacer"></div>
-          <button class="icon" aria-label="刷新" @click="refresh" :disabled="loading">
+          <button class="icon" :aria-label="t('刷新')" @click="refresh" :disabled="loading">
             <RefreshCw :class="{ spin: loading }" />
           </button>
           <button class="identity" @click="go('profile')">
@@ -307,15 +316,15 @@ function closeRoom() {
               <div>
                 <p>
                   {{
-                    new Date().toLocaleDateString('zh-CN', {
+                    new Date().toLocaleDateString(locale, {
                       month: 'long',
                       day: 'numeric',
                       weekday: 'long',
                     })
                   }}
                 </p>
-                <h1>你好，{{ name }}</h1>
-                <button @click="go('schedule')">查看课程表<ArrowRight /></button>
+                <h1>{{ t('你好，') }}{{ name }}</h1>
+                <button @click="go('schedule')">{{ t('查看课程表') }}<ArrowRight /></button>
               </div>
             </section>
             <section class="metrics">
@@ -331,8 +340,10 @@ function closeRoom() {
             <div class="columns">
               <section class="panel">
                 <div class="section-head">
-                  <h2>今日课程</h2>
-                  <button class="link" @click="go('schedule')">全部课表<ChevronRight /></button>
+                  <h2>{{ t('今日课程') }}</h2>
+                  <button class="link" @click="go('schedule')">
+                    {{ t('全部课表') }}<ChevronRight />
+                  </button>
                 </div>
                 <div v-for="r in upcoming" :key="r.id" class="row">
                   <strong>{{ local(r.starts).slice(-5) }}</strong>
@@ -345,16 +356,18 @@ function closeRoom() {
                     class="primary push"
                     @click="enter(r)"
                   >
-                    {{ r.lesson_id ? '进入课堂' : '开始课堂' }}
+                    {{ r.lesson_id ? t('进入课堂') : t('开始课堂') }}
                   </button>
                   <small v-else class="push">{{
-                    r.status === 'ENDED' ? '已结束' : r.status === 'LIVE' ? '上课中' : '未开始'
+                    r.status === 'ENDED' ? t('已结束') : r.status === 'LIVE' ? t('上课中') : t('未开始')
                   }}</small>
                 </div>
-                <div class="empty" v-if="!upcoming.length"><CalendarDays />今天没有安排课程</div>
+                <div class="empty" v-if="!upcoming.length">
+                  <CalendarDays />{{ t('今天没有安排课程') }}
+                </div>
               </section>
               <section class="panel">
-                <h2>{{ admin ? '管理入口' : '正在上课' }}</h2>
+                <h2>{{ admin ? t('管理入口') : t('正在上课') }}</h2>
                 <template v-if="admin"
                   ><button v-for="l in links.slice(2, -1)" :key="l.id" class="row wide" @click="go(l.id)">
                     <component :is="l.icon" />{{ l.title }}<ChevronRight class="push" /></button
@@ -368,26 +381,26 @@ function closeRoom() {
                   >
                     <Video />{{ label('classes', l.class_id) }}<ChevronRight class="push" />
                   </button>
-                  <div v-if="!live.length" class="empty"><Clock3 />暂无进行中的课堂</div>
+                  <div v-if="!live.length" class="empty"><Clock3 />{{ t('暂无进行中的课堂') }}</div>
                 </template>
               </section>
             </div>
           </template>
           <section v-else-if="current.id === 'profile'" class="panel">
-            <h2>个人资料</h2>
+            <h2>{{ t('个人资料') }}</h2>
             <div class="row">
               <span class="avatar">{{ name?.slice(0, 1) }}</span
               ><b>{{ name }}</b
               >{{ roleNames[me.role] }}
             </div>
-            <div class="row">账号　{{ me.username }}</div>
-            <button @click="logout" class="outline">退出登录</button>
+            <div class="row">{{ t('账号') }}　{{ me.username }}</div>
+            <button @click="logout" class="outline">{{ t('退出登录') }}</button>
           </section>
           <Tasks v-else-if="current.id === 'homework'" />
           <Exams v-else-if="['exams', 'papers'].includes(current.id)" :key="current.id" />
           <Teaching v-else :key="current.id" :section="current.id" />
         </main>
-        <div class="empty" v-else>{{ loading ? '正在加载…' : '数据加载失败，请刷新' }}</div>
+        <div class="empty" v-else>{{ loading ? t('正在加载…') : t('数据加载失败，请刷新') }}</div>
       </div>
     </div>
   </template>
