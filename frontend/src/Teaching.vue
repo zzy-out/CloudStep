@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './locale'
 import { computed, ref } from 'vue'
 import {
   Plus,
@@ -35,13 +36,13 @@ import {
 } from './api'
 import Modal from './Modal.vue'
 const props = defineProps<{ section: string }>()
-const titles: Row = {
-  schedule: '课程安排',
-  users: '账号',
-  classes: '班级',
-  courses: '课程',
-  lessons: '课堂与考勤',
-}
+const titles: Row = computed(() => ({
+  schedule: t('课程安排'),
+  users: t('账号'),
+  classes: t('班级'),
+  courses: t('课程'),
+  lessons: t('课堂与考勤'),
+}))
 const day = ref(sessionStorage.getItem('day') || local().slice(0, 10)),
   query = ref('')
 const rows = computed(() => {
@@ -107,7 +108,7 @@ async function save() {
     )
     if (props.section === 'schedule') day.value = f.starts.slice(0, 10)
     modal.value = ''
-    notify('保存成功')
+    notify(t('保存成功'))
     await refresh()
   })
 }
@@ -152,7 +153,7 @@ function upload() {
     body.append('title', form.value.title)
     await api('/courses/' + selected.value.id + '/files', 'POST', body)
     await details('files', selected.value)
-    notify('课件已上传')
+    notify(t('课件已上传'))
   })
 }
 function openRoom(r: Row) {
@@ -178,20 +179,23 @@ function openRoom(r: Row) {
 <template>
   <section class="panel">
     <div class="section-head wrap">
-      <h2>{{ titles[section] }}{{ section === 'schedule' || section === 'lessons' ? '' : '管理' }}</h2>
+      <h2>{{ titles[section] }}{{ section === 'schedule' || section === 'lessons' ? '' : t('管理') }}</h2>
       <button v-if="!student && section !== 'lessons'" class="primary" @click="edit()">
-        <Plus />{{ section === 'schedule' ? '新增排课' : '新建' + titles[section] }}
+        <Plus />{{ section === 'schedule' ? t('新增排课') : t('新建') + titles[section] }}
       </button>
     </div>
     <div class="tools" v-if="section === 'schedule'">
-      <button aria-label="前一天" @click="shift(-1)"><ChevronLeft /></button>
-      <input aria-label="日期" type="date" v-model="day" /><button aria-label="后一天" @click="shift(1)">
+      <button :aria-label="t('前一天')" @click="shift(-1)"><ChevronLeft /></button>
+      <input :aria-label="t('日期')" type="date" v-model="day" /><button
+        :aria-label="t('后一天')"
+        @click="shift(1)"
+      >
         <ChevronRight />
       </button>
-      <button class="outline" @click="day = local().slice(0, 10)">今天</button
-      ><button class="link" @click="day = ''">全部</button>
+      <button class="outline" @click="day = local().slice(0, 10)">{{ t('今天') }}</button
+      ><button class="link" @click="day = ''">{{ t('全部') }}</button>
     </div>
-    <input v-else v-model="query" class="search" placeholder="搜索名称或账号" />
+    <input v-else v-model="query" class="search" :placeholder="t('搜索名称或账号')" />
     <div class="row wrap" v-for="r in rows" :key="r.id">
       <template v-if="section === 'users'">
         <span class="avatar">{{ (r.display_name || r.username)[0] }}</span>
@@ -205,36 +209,42 @@ function openRoom(r: Row) {
         <span class="symbol"><BookOpen /></span>
         <div>
           <b>{{ r.name }}</b>
-          <p>负责教师 · {{ r.teacher === me?.id ? '我' : label('users', r.teacher) }}</p>
+          <p>{{ t('负责教师 ·') }} {{ r.teacher === me?.id ? t('我') : label('users', r.teacher) }}</p>
         </div>
         <button v-if="teacher && r.teacher === me?.id" class="link" @click="openRoom(r)">
-          {{ r.lesson ? '进入课堂' : '即时开课' }}
+          {{ r.lesson ? t('进入课堂') : t('即时开课') }}
         </button>
         <button class="outline" v-if="admin || r.teacher === me?.id" @click="details('roster', r)">
-          管理名单
+          {{ t('管理名单') }}
         </button>
       </template>
       <template v-if="section === 'courses'">
         <span class="symbol"><BookOpen /></span>
         <div class="grow">
           <b>{{ r.title }}</b
-          ><span class="badge" v-if="r.archived">已归档</span>
+          ><span class="badge" v-if="r.archived">{{ t('已归档') }}</span>
           <p>
             {{ r.description }}
             {{
               offerings(r.id)
                 .map((c) => label('classes', c.class_id))
-                .join('、') || '尚未关联班级'
+                .join('、') || t('尚未关联班级')
             }}
           </p>
         </div>
-        <button v-if="!admin" class="outline" @click="details('files', r)"><Paperclip />课件</button>
-        <button v-if="!student && !r.archived" class="link" @click="details('link', r)">关联班级</button>
+        <button v-if="!admin" class="outline" @click="details('files', r)">
+          <Paperclip />{{ t('课件') }}
+        </button>
+        <button v-if="!student && !r.archived" class="link" @click="details('link', r)">
+          {{ t('关联班级') }}
+        </button>
         <button
           v-if="!student && !r.archived"
-          @click="mutate('/courses/' + r.id + '/archive', 'POST', '归档后不能再发布新任务，确认归档？')"
+          @click="
+            mutate('/courses/' + r.id + '/archive', 'POST', t('归档后不能再发布新任务，确认归档？'))
+          "
         >
-          归档
+          {{ t('归档') }}
         </button>
       </template>
       <template v-if="section === 'schedule'">
@@ -249,26 +259,26 @@ function openRoom(r: Row) {
           class="primary"
           @click="openRoom(r)"
         >
-          {{ r.lesson_id ? '进入课堂' : '开始课堂' }}
+          {{ r.lesson_id ? t('进入课堂') : t('开始课堂') }}
         </button>
         <button
           v-if="!student && r.status === 'PLANNED'"
-          @click="mutate('/schedule/' + r.id, 'DELETE', '确定取消本课次？')"
+          @click="mutate('/schedule/' + r.id, 'DELETE', t('确定取消本课次？'))"
         >
-          取消排课
+          {{ t('取消排课') }}
         </button>
       </template>
       <template v-if="section === 'lessons'">
         <span class="symbol"><Video /></span>
         <div class="grow">
           <b
-            >{{ r.course_id ? label('courses', r.course_id) : '即时课堂' }} ·
+            >{{ r.course_id ? label('courses', r.course_id) : t('即时课堂') }} ·
             {{ label('classes', r.class_id) }}</b
           >
-          <p>课次 #{{ r.id }} · {{ r.ended ? '已结束' : '进行中' }}</p>
+          <p>{{ t('课次 #') }}{{ r.id }} · {{ r.ended ? t('已结束') : t('进行中') }}</p>
         </div>
-        <button class="outline" @click="details('attendance', r)">签到记录</button>
-        <button v-if="!r.ended" class="primary" @click="openRoom(r)">进入课堂</button>
+        <button class="outline" @click="details('attendance', r)">{{ t('签到记录') }}</button>
+        <button v-if="!r.ended" class="primary" @click="openRoom(r)">{{ t('进入课堂') }}</button>
       </template>
       <button
         v-if="
@@ -281,11 +291,11 @@ function openRoom(r: Row) {
         @click="edit(r)"
         class="link"
       >
-        编辑
+        {{ t('编辑').trim() }}
       </button>
     </div>
     <div class="empty" v-if="!rows.length">
-      <CalendarDays />{{ section === 'schedule' ? '暂无课程安排' : '暂无匹配记录' }}
+      <CalendarDays />{{ section === 'schedule' ? t('暂无课程安排') : t('暂无匹配记录') }}
     </div>
   </section>
   <Modal
@@ -293,42 +303,52 @@ function openRoom(r: Row) {
     @close="modal = ''"
     :title="
       modal === 'edit'
-        ? (form.id ? '编辑' : '新增') + titles[section]
-        : ({ roster: '班级名单', link: '关联班级', files: '课程课件', attendance: '签到记录' } as Row)[
-            modal
-          ]
+        ? (form.id ? t('编辑') : t('新增')) + titles[section]
+        : (
+            {
+              roster: t('班级名单'),
+              link: t('关联班级'),
+              files: t('课程课件'),
+              attendance: t('签到记录'),
+            } as Row
+          )[modal]
     "
   >
     <form v-if="modal === 'edit'" @submit.prevent="save" class="stack">
       <template v-if="section === 'users'">
         <label
-          >登录账号<input v-model.trim="form.username" required pattern="[a-zA-Z0-9_.\-]{1,48}"
+          >{{ t('登录账号')
+          }}<input v-model.trim="form.username" required pattern="[a-zA-Z0-9_.\-]{1,48}"
         /></label>
-        <label>姓名<input v-model.trim="form.name" required /></label>
+        <label>{{ t('姓名') }}<input v-model.trim="form.name" required /></label>
         <label
-          >角色<select v-model="form.role">
+          >{{ t('角色')
+          }}<select v-model="form.role">
             <option v-for="(n, k) in roleNames" :key="k" :value="k">{{ n }}</option>
           </select></label
         >
         <label
-          >{{ form.id ? '重置密码（留空保留原密码）' : '初始密码'
+          >{{ form.id ? t('重置密码（留空保留原密码）') : t('初始密码')
           }}<input
             type="password"
             minlength="12"
             maxlength="256"
-            placeholder="至少 12 位"
+            :placeholder="t('至少 12 位')"
             autocomplete="new-password"
             v-model="form.password"
             :required="!form.id"
         /></label>
       </template>
       <template v-if="section === 'courses'">
-        <label>课程名称<input required v-model.trim="form.title" /></label
-        ><label>课程简介<textarea v-model="form.description" /></label>
+        <label>{{ t('课程名称') }}<input required v-model.trim="form.title" /></label
+        ><label>{{ t('课程简介') }}<textarea v-model="form.description" /></label>
       </template>
-      <label v-if="section === 'classes'">班级名称<input required v-model.trim="form.name" /></label>
+      <label v-if="section === 'classes'"
+        >{{ t('班级名称') }}<input required v-model.trim="form.name"
+      /></label>
       <label v-if="admin && ['courses', 'classes'].includes(section)"
-        >负责教师<select required v-model="form.teacher">
+        >{{ t('负责教师')
+        }}<select required v-model="form.teacher">
           <option v-for="u in staff" :key="u.id" :value="u.id">
             {{ u.display_name || u.username }}（{{ u.username }}）
           </option>
@@ -336,56 +356,64 @@ function openRoom(r: Row) {
       >
       <template v-if="section === 'schedule'">
         <label
-          >课程<select required v-model="form.courseId" @change="form.classId = undefined">
+          >{{ t('课程')
+          }}<select required v-model="form.courseId" @change="form.classId = undefined">
             <option v-for="c in activeCourses" :key="c.id" :value="c.id">{{ c.title }}</option>
           </select></label
         >
         <label
-          >关联班级<select required v-model="form.classId">
+          >{{ t('关联班级')
+          }}<select required v-model="form.classId">
             <option v-for="o in offerings(form.courseId)" :key="o.class_id" :value="o.class_id">
               {{ label('classes', o.class_id) }}
             </option>
           </select></label
         >
-        <p v-if="!offerings(form.courseId).length">请先在课程管理中关联班级</p>
-        <label>开始时间<input required type="datetime-local" v-model="form.starts" /></label
-        ><label>结束时间<input required type="datetime-local" v-model="form.ends" /></label>
+        <p v-if="!offerings(form.courseId).length">{{ t('请先在课程管理中关联班级') }}</p>
+        <label>{{ t('开始时间') }}<input required type="datetime-local" v-model="form.starts" /></label
+        ><label>{{ t('结束时间') }}<input required type="datetime-local" v-model="form.ends" /></label>
       </template>
-      <button class="primary" :disabled="busy">保存</button>
+      <button class="primary" :disabled="busy">{{ t('保存') }}</button>
     </form>
     <template v-else-if="modal === 'roster'">
-      <form
-        class="tools"
-        @submit.prevent="addStudent"
-      >
-        <input v-model.trim="form.student" required aria-label="学生登录账号" placeholder="输入学生的完整登录账号" />
-        <button class="primary" :disabled="busy || list.length >= 30 || !form.student">添加学生</button>
+      <form class="tools" @submit.prevent="addStudent">
+        <input
+          v-model.trim="form.student"
+          required
+          :aria-label="t('学生登录账号')"
+          :placeholder="t('输入学生的完整登录账号')"
+        />
+        <button class="primary" :disabled="busy || list.length >= 30 || !form.student">
+          {{ t('添加学生') }}
+        </button>
       </form>
-      <p>{{ list.length }} / 30 人</p>
+      <p>{{ list.length }} {{ t('/ 30 人') }}</p>
       <div v-for="u in list" class="row" :key="u.id">
         {{ u.display_name }} · {{ u.username
         }}<button
           class="push danger"
-          @click="mutate('/classes/' + selected.id + '/students/' + u.id, 'DELETE', '确认移出班级？')"
+          @click="mutate('/classes/' + selected.id + '/students/' + u.id, 'DELETE', t('确认移出班级？'))"
         >
-          移出
+          {{ t('移出') }}
         </button>
       </div>
     </template>
     <template v-else-if="modal === 'link'">
       <div v-for="c in data.classes" :key="c.id" class="row">
         {{ c.name }}
-        <small class="push" v-if="offerings(selected.id).some((o) => o.class_id === c.id)">已关联</small>
+        <small class="push" v-if="offerings(selected.id).some((o) => o.class_id === c.id)">{{
+          t('已关联')
+        }}</small>
         <button
           v-else
           class="link push"
           :disabled="!admin && c.teacher !== me?.id"
           @click="mutate('/courses/' + selected.id + '/classes/' + c.id, 'PUT')"
         >
-          关联
+          {{ t('关联') }}
         </button>
       </div>
-      <p v-if="!data.classes.length">请先创建班级</p>
+      <p v-if="!data.classes.length">{{ t('请先创建班级') }}</p>
     </template>
     <template v-else-if="modal === 'files'">
       <form
@@ -394,36 +422,37 @@ function openRoom(r: Row) {
         @submit.prevent="upload"
         :key="list.length"
       >
-        <input v-model.trim="form.title" placeholder="课件标题" required /><input
+        <input v-model.trim="form.title" :placeholder="t('课件标题')" required /><input
           type="file"
           required
           @change="file = ($event.target as HTMLInputElement).files?.[0]"
         />
-        <button :disabled="busy" class="primary">上传课件</button>
+        <button :disabled="busy" class="primary">{{ t('上传课件') }}</button>
       </form>
       <div class="row" v-for="f in list" :key="f.id">
         <button class="link" @click="download(f, true)">{{ f.title }}</button>
-        <button class="push" aria-label="下载" @click="download(f)"><Download /></button
+        <button class="push" :aria-label="t('下载')" @click="download(f)"><Download /></button
         ><button
           v-if="teacher && !selected.archived"
-          aria-label="删除"
-          @click="mutate('/files/' + f.id, 'DELETE', '确认删除课件？')"
+          :aria-label="t('删除')"
+          @click="mutate('/files/' + f.id, 'DELETE', t('确认删除课件？'))"
         >
           <Trash2 />
         </button>
       </div>
-      <div v-if="!list.length" class="empty">还没有课件</div>
+      <div v-if="!list.length" class="empty">{{ t('还没有课件') }}</div>
     </template>
     <template v-else>
-      <p v-if="!selected.att.rows">本节课未发起签到</p>
+      <p v-if="!selected.att.rows">{{ t('本节课未发起签到') }}</p>
       <p v-else-if="teacher">
-        应到 {{ selected.att.expected }} · 已签到 {{ selected.att.present }} · 缺勤
+        {{ t('应到') }} {{ selected.att.expected }} {{ t('· 已签到') }} {{ selected.att.present }}
+        {{ t('· 缺勤') }}
         {{ selected.att.absent }}
       </p>
       <div class="row" v-for="r in list" :key="r.student">
         {{ r.username
         }}<span class="push">{{
-          r.signed_at ? date(r.signed_at) : r.status === 'ABSENT' ? '缺勤' : '待签到'
+          r.signed_at ? date(r.signed_at) : r.status === 'ABSENT' ? t('缺勤') : t('待签到')
         }}</span>
       </div>
     </template>

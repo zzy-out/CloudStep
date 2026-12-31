@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from './locale'
 import { computed, onMounted, ref, watch } from 'vue'
 import { ClipboardList, Plus, Pencil, Trash2 } from 'lucide-vue-next'
 import Modal from './Modal.vue'
@@ -31,7 +32,7 @@ const selected = ref<Row>({}),
   attempt = ref<Row>()
 const canEdit = computed(() => activeCourses.value.some((c) => c.id === course.value))
 const root = computed(() => '/courses/' + course.value)
-const kinds: Row = { SINGLE: '单选题', MULTIPLE: '多选题', BOOLEAN: '判断题' }
+const kinds: Row = computed(() => ({ SINGLE: t('单选题'), MULTIPLE: t('多选题'), BOOLEAN: t('判断题') }))
 const letter = (i: number) => String.fromCharCode(65 + i)
 async function reload() {
   if (page.value !== 'papers' || !course.value) return
@@ -83,12 +84,12 @@ async function save() {
         minutes: f.value.minutes,
       })
       await refresh()
-      notify('已发布，可在考试管理查看')
+      notify(t('已发布，可在考试管理查看'))
     } else {
       const id = selected.value.id
       const q = dialog.value === '题目'
       if (q && f.value.correct.length < (f.value.kind === 'MULTIPLE' ? 2 : 1))
-        return notify('请标记正确答案，多选题至少两项')
+        return notify(t('请标记正确答案，多选题至少两项'))
       await api(
         root.value + (q ? '/questions' : '/papers') + (id ? '/' + id : ''),
         id ? 'PUT' : 'POST',
@@ -104,7 +105,7 @@ async function save() {
   }
 }
 async function remove(id: number) {
-  if (!confirm('删除后，尚未发布的试卷需要重新选题。确定删除？')) return
+  if (!confirm(t('删除后，尚未发布的试卷需要重新选题。确定删除？'))) return
   try {
     await api(root.value + '/questions/' + id, 'DELETE')
     await reload()
@@ -138,16 +139,18 @@ async function open(row: Row) {
 <template>
   <template v-if="page === 'papers'">
     <div class="tools">
-      <label>课程</label
-      ><select v-model="course" aria-label="课程">
+      <label>{{ t('课程') }}</label
+      ><select v-model="course" :aria-label="t('课程')">
         <option v-for="c in courses" :value="c.id" :key="c.id">{{ c.title }}</option>
       </select>
     </div>
     <div class="columns">
       <section class="panel">
         <div class="section-head">
-          <h2>题库 · {{ bank.length }}</h2>
-          <button v-if="canEdit" @click="edit('题目')" class="primary"><Plus />新增题目</button>
+          <h2>{{ t('题库 ·') }} {{ bank.length }}</h2>
+          <button v-if="canEdit" @click="edit('题目')" class="primary">
+            <Plus />{{ t('新增题目') }}
+          </button>
         </div>
         <article class="row" v-for="q in bank" :key="q.id">
           <div class="grow">
@@ -158,66 +161,75 @@ async function open(row: Row) {
               :key="i"
               :class="{ correct: q.question.correct.includes(i) }"
             >
-              {{ letter(Number(i)) }}. {{ op }}
+              {{ letter(Number(i)) }}. {{ q.question.kind === 'BOOLEAN' ? t(op) : op }}
             </p>
           </div>
           <template v-if="canEdit"
-            ><button aria-label="编辑题目" @click="edit('题目', q)"><Pencil /></button
-            ><button aria-label="删除题目" @click="remove(q.id)"><Trash2 /></button
+            ><button :aria-label="t('编辑题目')" @click="edit('题目', q)"><Pencil /></button
+            ><button :aria-label="t('删除题目')" @click="remove(q.id)"><Trash2 /></button
           ></template>
         </article>
-        <div class="empty" v-if="!bank.length">{{ course ? '暂无题目' : '请先创建课程' }}</div>
+        <div class="empty" v-if="!bank.length">{{ course ? t('暂无题目') : t('请先创建课程') }}</div>
       </section>
       <section class="panel">
         <div class="section-head">
-          <h2>试卷</h2>
-          <button v-if="canEdit" class="outline" @click="edit('试卷')"><Plus />组卷</button>
+          <h2>{{ t('试卷') }}</h2>
+          <button v-if="canEdit" class="outline" @click="edit('试卷')"><Plus />{{ t('组卷') }}</button>
         </div>
         <div class="row wrap" v-for="p in papers" :key="p.id">
           <div class="grow">
             <b>{{ p.title }}</b>
-            <p>{{ p.items.length }} 题</p>
+            <p>{{ p.items.length }} {{ t('题') }}</p>
           </div>
-          <button v-if="canEdit" @click="edit('试卷', p)">编辑</button
-          ><button class="link" @click="open(p)">预览{{ canEdit ? '与发布' : '' }}</button>
+          <button v-if="canEdit" @click="edit('试卷', p)">{{ t('编辑') }}</button
+          ><button class="link" @click="open(p)">{{ t('预览') }}{{ canEdit ? t('与发布') : '' }}</button>
         </div>
-        <div class="empty" v-if="!papers.length">暂无试卷</div>
+        <div class="empty" v-if="!papers.length">{{ t('暂无试卷') }}</div>
       </section>
     </div>
   </template>
   <section v-else class="panel">
     <div class="section-head">
-      <h2>{{ teacher ? '考试管理' : '考试与成绩' }}</h2>
-      <a v-if="teacher" class="primary" href="#papers">前往组卷</a>
+      <h2>{{ teacher ? t('考试管理') : t('考试与成绩') }}</h2>
+      <a v-if="teacher" class="primary" href="#papers">{{ t('前往组卷') }}</a>
     </div>
     <div v-for="e in data.exams" :key="e.id" class="row wrap">
       <span class="symbol"><ClipboardList /></span>
       <div class="grow">
         <b>{{ e.title }}</b> · {{ label('classes', e.class_id) }}
-        <p>{{ date(e.starts) }} – {{ date(e.ends) }} · 限时 {{ e.minutes }} 分钟</p>
+        <p>{{ date(e.starts) }} – {{ date(e.ends) }} {{ t('· 限时') }} {{ e.minutes }} {{ t('分钟') }}</p>
       </div>
       <span class="badge" v-if="!teacher">{{
-        e.score != null ? e.score + ' / ' + e.maximum + ' 分' : statuses[e.status]
+        e.score != null ? e.score + ' / ' + e.maximum + t(' 分') : statuses[e.status]
       }}</span>
       <button
         class="outline"
         @click="open(e)"
         :disabled="!teacher && ['SCHEDULED', 'ABSENT'].includes(e.status)"
       >
-        {{ teacher ? '班级成绩' : e.score != null ? '查看成绩' : e.deadline ? '继续答题' : '进入考试' }}
+        {{
+          teacher
+            ? '班级成绩'
+            : e.score != null
+              ? t('查看成绩')
+              : e.deadline
+                ? t('继续答题')
+                : t('进入考试')
+        }}
       </button>
     </div>
-    <div class="empty" v-if="!data.exams.length"><ClipboardList />暂无考试</div>
+    <div class="empty" v-if="!data.exams.length"><ClipboardList />{{ t('暂无考试') }}</div>
   </section>
-  <Modal v-if="dialog" :title="dialog" @close="dialog = ''">
+  <Modal v-if="dialog" :title="t(dialog)" @close="dialog = ''">
     <form v-if="dialog === '题目'" class="stack" @submit.prevent="save">
       <label
-        >题型<select v-model="f.kind" @change="kindChange">
+        >{{ t('题型')
+        }}<select v-model="f.kind" @change="kindChange">
           <option v-for="(n, k) in kinds" :value="k" :key="k">{{ n }}</option>
         </select></label
       >
-      <label>题干<textarea v-model="f.prompt" required /></label>
-      <p>勾选正确答案</p>
+      <label>{{ t('题干') }}<textarea v-model="f.prompt" required /></label>
+      <p>{{ t('勾选正确答案') }}</p>
       <div class="tools" v-for="(_, i) in f.options" :key="i">
         <input v-if="f.kind === 'MULTIPLE'" type="checkbox" :value="i" v-model="f.correct" />
         <input
@@ -228,10 +240,11 @@ async function open(row: Row) {
           name="answer"
         />
         <input
-          v-model.trim="f.options[i]"
+          :value="f.kind === 'BOOLEAN' ? t(f.options[i]) : f.options[i]"
+          @input="f.options[i] = ($event.target as HTMLInputElement).value"
           required
           :readonly="f.kind === 'BOOLEAN'"
-          :placeholder="'选项 ' + letter(Number(i))"
+          :placeholder="t('选项 ') + letter(Number(i))"
         />
         <button
           v-if="f.options.length > 2"
@@ -245,25 +258,23 @@ async function open(row: Row) {
         </button>
       </div>
       <button class="outline" type="button" v-if="f.kind !== 'BOOLEAN'" @click="f.options.push('')">
-        添加选项
+        {{ t('添加选项') }}
       </button>
-      <label>解析<textarea v-model="f.explanation" /></label>
-      <button class="primary" :disabled="busy">保存题目</button>
+      <label>{{ t('解析') }}<textarea v-model="f.explanation" /></label>
+      <button class="primary" :disabled="busy">{{ t('保存题目') }}</button>
     </form>
     <form v-else-if="dialog === '试卷'" class="stack" @submit.prevent="save">
-      <label>试卷名称<input v-model.trim="f.title" required /></label>
+      <label>{{ t('试卷名称') }}<input v-model.trim="f.title" required /></label>
       <div v-for="item in f.items" :key="item.question" class="tools">
         <span class="grow">{{
-          bank.find((q) => q.id === item.question)?.question.prompt || '题目已删除，请移除'
+          bank.find((q) => q.id === item.question)?.question.prompt || t('题目已删除，请移除')
         }}</span>
-        <input type="number" min="1" required v-model.number="item.points" />分<button
-          type="button"
-          @click="toggle(item.question)"
-        >
+        <input type="number" min="1" required v-model.number="item.points" />{{ t('分')
+        }}<button type="button" @click="toggle(item.question)">
           <Trash2 />
         </button>
       </div>
-      <p>按选择顺序组卷</p>
+      <p>{{ t('按选择顺序组卷') }}</p>
       <button
         type="button"
         v-for="q in bank"
@@ -274,26 +285,27 @@ async function open(row: Row) {
       >
         <Plus />{{ q.question.prompt }}
       </button>
-      <button class="primary" :disabled="busy || !f.items.length">保存试卷</button>
+      <button class="primary" :disabled="busy || !f.items.length">{{ t('保存试卷') }}</button>
     </form>
     <template v-else-if="dialog === '试卷预览'">
-      <b>{{ selected.title }} · {{ f.maximum }} 分</b>
+      <b>{{ selected.title }} · {{ f.maximum }} {{ t('分') }}</b>
       <div class="block" v-for="(q, i) in rows" :key="i">
-        <b>{{ i + 1 }}. {{ q.question.prompt }}（{{ q.points }} 分）</b>
+        <b>{{ i + 1 }}. {{ q.question.prompt }}（{{ q.points }} {{ t('分）') }}</b>
         <p
           v-for="(op, j) in q.question.options"
           :key="j"
           :class="{ correct: q.question.correct.includes(j) }"
         >
-          {{ letter(Number(j)) }}. {{ op }}
+          {{ letter(Number(j)) }}. {{ q.question.kind === 'BOOLEAN' ? t(op) : op }}
         </p>
       </div>
-      <button class="primary" v-if="canEdit" @click="dialog = '发布考试'">安排考试</button>
+      <button class="primary" v-if="canEdit" @click="dialog = '发布考试'">{{ t('安排考试') }}</button>
     </template>
     <form v-else-if="dialog === '发布考试'" class="stack" @submit.prevent="save">
       <h3>{{ selected.title }}</h3>
       <label
-        >班级<select required v-model="f.classId">
+        >{{ t('班级')
+        }}<select required v-model="f.classId">
           <option
             v-for="c in data.courses.filter((c) => c.id === course && c.class_id)"
             :key="c.class_id"
@@ -303,26 +315,29 @@ async function open(row: Row) {
           </option>
         </select></label
       >
-      <label>开始时间<input type="datetime-local" v-model="f.starts" required /></label>
-      <label>结束时间<input type="datetime-local" v-model="f.ends" required /></label>
-      <label>答题时长（分钟）<input type="number" min="1" v-model.number="f.minutes" required /></label>
-      <button class="primary" :disabled="busy || !f.classId">确认发布</button>
+      <label>{{ t('开始时间') }}<input type="datetime-local" v-model="f.starts" required /></label>
+      <label>{{ t('结束时间') }}<input type="datetime-local" v-model="f.ends" required /></label>
+      <label
+        >{{ t('答题时长（分钟）') }}<input type="number" min="1" v-model.number="f.minutes" required
+      /></label>
+      <button class="primary" :disabled="busy || !f.classId">{{ t('确认发布') }}</button>
     </form>
     <template v-else-if="dialog === '班级成绩'"
       ><h3>{{ selected.title }}</h3>
       <div v-for="r in rows" :key="r.student" class="row">
         {{ r.username
         }}<span class="push">{{
-          r.score != null ? r.score + ' / ' + selected.maximum + ' 分' : statuses[r.status]
+          r.score != null ? r.score + ' / ' + selected.maximum + t(' 分') : statuses[r.status]
         }}</span>
       </div>
-      <div v-if="!rows.length" class="empty">班级暂无学生</div>
+      <div v-if="!rows.length" class="empty">{{ t('班级暂无学生') }}</div>
     </template>
     <template v-else>
       <h3>{{ selected.title }}</h3>
       <div class="block">
-        满分 {{ selected.maximum }} 分，限时 {{ selected.minutes }} 分钟。考试统一于
-        {{ date(selected.ends) }} 结束。每人仅可作答一次，开始后无法暂停。
+        {{ t('满分') }} {{ selected.maximum }} {{ t('分，限时') }} {{ selected.minutes }}
+        {{ t('分钟。考试统一于') }} {{ date(selected.ends) }}
+        {{ t('结束。每人仅可作答一次，开始后无法暂停。') }}
       </div>
       <button
         class="primary"
@@ -331,7 +346,7 @@ async function open(row: Row) {
           dialog = ''
         "
       >
-        确认开始考试
+        {{ t('确认开始考试') }}
       </button>
     </template>
   </Modal>

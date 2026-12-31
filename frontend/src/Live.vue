@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { language, switchLanguage, t } from './locale'
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { Device, type types } from 'mediasoup-client'
 import {
@@ -53,22 +54,22 @@ const visuals = computed(() =>
     .filter((p) => p.source !== 'mic' && streams.value[p.id])
     .sort((a, b) => Number(b.source === 'screen') - Number(a.source === 'screen')),
 )
-const owner = (id: number) => people.value.find((p) => p.id === id)?.name || '成员'
+const owner = (id: number) => people.value.find((p) => p.id === id)?.name || t('成员')
 const active = computed(() => tracks.value.find((p) => p.source === 'screen'))
 const own = (source: string) => tracks.value.some((p) => p.actor === actor && p.source === source)
 const myGrant = computed(() => state.value.grant && (!teacher.value || state.value.preparing === actor))
 const screenLabel = computed(() =>
   own('screen')
-    ? '停止共享'
+    ? t('停止共享')
     : myGrant.value
-      ? '开始共享'
+      ? t('开始共享')
       : teacher.value
         ? active.value
-          ? '接管共享'
-          : '共享屏幕'
+          ? t('接管共享')
+          : t('共享屏幕')
         : state.value.request
-          ? '撤回申请'
-          : '申请共享',
+          ? t('撤回申请')
+          : t('申请共享'),
 )
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms))
 function stopPreview() {
@@ -100,9 +101,9 @@ async function checkDevice(camera: boolean) {
         volume.value = Math.min(100, Math.max(...buf) / 2)
       }, 100)
     }
-    message.value = camera ? '摄像头画面仅自己可见' : '请说话，观察麦克风音量'
+    message.value = camera ? t('摄像头画面仅自己可见') : t('请说话，观察麦克风音量')
   } catch {
-    message.value = '设备不可用，检查浏览器权限后重试。仍可进入课堂收听。'
+    message.value = t('设备不可用，检查浏览器权限后重试。仍可进入课堂收听。')
   }
 }
 function sound() {
@@ -170,11 +171,11 @@ async function sync() {
   try {
     const [next, att] = await Promise.all([command('state'), api(base + '/attendance')])
     if (closed || !ready.value) return
-    if (next.rejected && !state.value.rejected) notify('教师未同意本次共享申请')
-    if (next.handRejected && !state.value.handRejected) notify('连麦申请未通过')
-    if (next.grant && !state.value.grant && !teacher.value) notify('教师已同意共享，请点击开始共享')
+    if (next.rejected && !state.value.rejected) notify(t('教师未同意本次共享申请'))
+    if (next.handRejected && !state.value.handRejected) notify(t('连麦申请未通过'))
+    if (next.grant && !state.value.grant && !teacher.value) notify(t('教师已同意共享，请点击开始共享'))
     if (!teacher.value && next.allowed.some((s: string) => !state.value.allowed.includes(s)))
-      notify('已获连麦许可，可手动开启设备')
+      notify(t('已获连麦许可，可手动开启设备'))
     if (
       teacher.value &&
       (next.requests.length > state.value.requests?.length ||
@@ -210,24 +211,24 @@ async function sync() {
         incoming.delete(track.id)
         clearTrack(track.id)
         await command('unsubscribe', { producerId: track.id }).catch(() => {})
-        message.value = '部分媒体暂时无法播放，正在重试'
+        message.value = t('部分媒体暂时无法播放，正在重试')
       }
     }
   } catch (e) {
     if (closed) return
     if (e instanceof ApiError && e.status === 410) {
-      notify('课堂已结束')
+      notify(t('课堂已结束'))
       emit('exit')
     } else if (e instanceof ApiError && [403, 409].includes(e.status) && !state.value.members.length) {
-      message.value = '连接已失效，请重新加入'
+      message.value = t('连接已失效，请重新加入')
     } else {
-      message.value = '同步中断，正在重试'
+      message.value = t('同步中断，正在重试')
       try {
         await command('state')
       } catch (err) {
         if (err instanceof ApiError && [403, 409, 410].includes(err.status)) {
           teardown()
-          message.value = '连接已失效，请重新加入'
+          message.value = t('连接已失效，请重新加入')
           failed = true
         }
       }
@@ -240,14 +241,14 @@ async function sync() {
     }
   }
 }
-function wire(t: types.Transport, direction: string) {
-  t.on('connect', ({ dtlsParameters }, ok, bad) => {
+function wire(transport: types.Transport, direction: string) {
+  transport.on('connect', ({ dtlsParameters }, ok, bad) => {
     command('connect', { direction, dtlsParameters }).then(() => ok(), bad)
   })
-  t.on('connectionstatechange', (status) => {
+  transport.on('connectionstatechange', (status) => {
     if (status === 'failed' && !closed) {
       teardown()
-      message.value = '媒体连接中断，请重新加入'
+      message.value = t('媒体连接中断，请重新加入')
       failed = true
     }
   })
@@ -301,7 +302,7 @@ async function join() {
   } catch (e) {
     teardown()
     if (connection.value) command('leave').catch(() => {})
-    message.value = (e as Error).message || '加入失败，请使用支持 WebRTC 的浏览器'
+    message.value = (e as Error).message || t('加入失败，请使用支持 WebRTC 的浏览器')
   } finally {
     busy.value = false
   }
@@ -359,7 +360,7 @@ async function publish(source: string) {
     track?.stop()
     drop(source)
     if (share) await command('stop', { grant: grantUsed }).catch(() => {})
-    notify(e instanceof DOMException ? '未开启设备或已取消选择' : (e as Error).message)
+    notify(e instanceof DOMException ? t('未开启设备或已取消选择') : (e as Error).message)
   } finally {
     publishing = false
     void sync()
@@ -368,14 +369,16 @@ async function publish(source: string) {
 async function grant(target: number, request?: string) {
   if (
     active.value &&
-    !confirm('准备从 ' + owner(active.value.actor) + ' 切换至 ' + owner(target) + ' 共享，确认？')
+    !confirm(
+      t('准备从 ') + owner(active.value.actor) + t(' 切换至 ') + owner(target) + t(' 共享，确认？'),
+    )
   )
     return
   await act(request ? 'approve' : 'grant', { target, request, replace: state.value.active })
-  if (target === actor && myGrant.value) notify('准备完成，请点击“开始共享”选择窗口')
+  if (target === actor && myGrant.value) notify(t('准备完成，请点击“开始共享”选择窗口'))
 }
 function confirmKick(m: Row) {
-  if (confirm('确认将 ' + m.name + ' 移出本节课？')) void act('kick', { target: m.id })
+  if (confirm(t('确认将 ') + m.name + t(' 移出本节课？'))) void act('kick', { target: m.id })
 }
 function share() {
   if (own('screen') || myGrant.value) return publish('screen')
@@ -395,7 +398,7 @@ async function attend(action: string) {
   }
 }
 async function leave(end = false) {
-  if (end && !confirm('结束后所有成员将离开课堂，确认下课？')) return
+  if (end && !confirm(t('结束后所有成员将离开课堂，确认下课？'))) return
   if (end)
     try {
       await command('end')
@@ -422,14 +425,15 @@ onUnmounted(() => {
 <template>
   <section class="live fullscreen">
     <header class="top">
+      <button type="button" @click="switchLanguage">{{ language === 'zh' ? 'English' : '中文' }}</button>
       <Video /><strong>{{ lesson.title }}</strong
-      ><small>课次 #{{ lesson.id }}</small
+      ><small>{{ t('课次 #') }}{{ lesson.id }}</small
       ><span class="spacer" />
-      <button v-if="ready" @click="roster = !roster"><Users />成员 {{ people.length }}</button>
-      <button @click="leave()" aria-label="离开课堂"><X /></button>
+      <button v-if="ready" @click="roster = !roster"><Users />{{ t('成员') }} {{ people.length }}</button>
+      <button @click="leave()" :aria-label="t('离开课堂')"><X /></button>
     </header>
     <main v-if="!ready" class="check">
-      <h2>上课前检查</h2>
+      <h2>{{ t('上课前检查') }}</h2>
       <div class="preview">
         <video
           v-if="preview?.getVideoTracks().length"
@@ -441,24 +445,24 @@ onUnmounted(() => {
       </div>
       <progress v-if="preview?.getAudioTracks().length" max="100" :value="volume" />
       <div class="tools wrap">
-        <button @click="checkDevice(true)"><Video />检查摄像头</button
-        ><button @click="checkDevice(false)"><Mic />测试麦克风</button
-        ><button @click="sound"><Volume2 />试听</button>
+        <button @click="checkDevice(true)"><Video />{{ t('检查摄像头') }}</button
+        ><button @click="checkDevice(false)"><Mic />{{ t('测试麦克风') }}</button
+        ><button @click="sound"><Volume2 />{{ t('试听') }}</button>
       </div>
-      <p>{{ message || '设备默认关闭，检查结果仅自己可见。' }}</p>
+      <p>{{ message || t('设备默认关闭，检查结果仅自己可见。') }}</p>
       <button :disabled="busy" class="primary wide" @click="join">
-        {{ busy ? '正在连接…' : failed ? '重新加入' : '进入课堂' }}
+        {{ busy ? t('正在连接…') : failed ? t('重新加入') : t('进入课堂') }}
       </button>
     </main>
     <template v-else>
       <div class="theater">
         <div class="stage">
           <div v-if="message" class="warning">{{ message }}</div>
-          <button v-if="blocked" class="primary" @click="play">点击恢复播放</button>
-          <div v-if="!visuals.length" class="empty"><VideoOff />等待开启摄像头或共享屏幕</div>
+          <button v-if="blocked" class="primary" @click="play">{{ t('点击恢复播放') }}</button>
+          <div v-if="!visuals.length" class="empty"><VideoOff />{{ t('等待开启摄像头或共享屏幕') }}</div>
           <div class="screen" v-for="(p, i) in visuals" :class="{ major: i === 0 }" :key="p.id">
             <video autoplay playsinline muted :srcObject="streams[p.id]" /><span
-              >{{ owner(p.actor) }}{{ p.source === 'screen' ? ' · 共享中' : '' }}</span
+              >{{ owner(p.actor) }}{{ p.source === 'screen' ? t(' · 共享中') : '' }}</span
             >
           </div>
           <template v-for="p in tracks" :key="p.id">
@@ -472,23 +476,29 @@ onUnmounted(() => {
         </div>
         <aside v-if="roster" class="roster">
           <div class="section-head">
-            <b>课堂成员 · {{ people.length }}</b
-            ><button aria-label="收起成员" @click="roster = false"><X /></button>
+            <b>{{ t('课堂成员 ·') }} {{ people.length }}</b
+            ><button :aria-label="t('收起成员')" @click="roster = false"><X /></button>
           </div>
           <div v-if="teacher" class="tools wrap">
-            <button @click="act('muteAll')">全员静音</button>
-            <button v-if="state.grant" @click="act('stop', { grant: state.grant })">撤回共享许可</button>
-            <button v-if="active" @click="act('stop', { grant: state.active })">停止当前共享</button>
+            <button @click="act('muteAll')">{{ t('全员静音') }}</button>
+            <button v-if="state.grant" @click="act('stop', { grant: state.grant })">
+              {{ t('撤回共享许可') }}
+            </button>
+            <button v-if="active" @click="act('stop', { grant: state.active })">
+              {{ t('停止当前共享') }}
+            </button>
           </div>
           <div v-for="r in state.requests" :key="r.request" class="member">
-            {{ owner(r.actor) }} 申请共享
+            {{ owner(r.actor) }} {{ t('申请共享') }}
             <div class="tools">
-              <button @click="grant(r.actor, r.request)">同意</button
-              ><button @click="act('reject', { target: r.actor, request: r.request })">拒绝</button>
+              <button @click="grant(r.actor, r.request)">{{ t('同意') }}</button
+              ><button @click="act('reject', { target: r.actor, request: r.request })">
+                {{ t('拒绝') }}
+              </button>
             </div>
           </div>
           <div v-for="r in state.hands" :key="r.hand" class="member">
-            {{ owner(r.actor) }} 已举手
+            {{ owner(r.actor) }} {{ t('已举手') }}
             <div class="tools wrap">
               <button
                 v-for="a in [
@@ -500,38 +510,40 @@ onUnmounted(() => {
                 :key="a.n"
                 @click="act('resolveHand', { target: r.actor, hand: r.hand, sources: a.s })"
               >
-                {{ a.n }}
+                {{ t(a.n) }}
               </button>
             </div>
           </div>
           <div class="member" v-for="m in people" :key="m.id">
-            <b>{{ m.name }}</b> {{ m.teacher ? '教师' : '' }} {{ actor === m.id ? '（我）' : '' }}
-            {{ active?.actor === m.id ? '共享中' : '' }}
+            <b>{{ m.name }}</b> {{ m.teacher ? t('教师') : '' }} {{ actor === m.id ? t('（我）') : '' }}
+            {{ active?.actor === m.id ? t('共享中') : '' }}
             <div v-if="teacher && !m.teacher" class="tools wrap">
-              <button @click="grant(m.id)">允许共享</button>
-              <button @click="act('allow', { target: m.id, source: 'mic', enabled: false })">静音</button>
-              <button @click="act('endCall', { target: m.id })">结束连麦</button>
-              <button @click="confirmKick(m)">移出</button>
+              <button @click="grant(m.id)">{{ t('允许共享') }}</button>
+              <button @click="act('allow', { target: m.id, source: 'mic', enabled: false })">
+                {{ t('静音') }}
+              </button>
+              <button @click="act('endCall', { target: m.id })">{{ t('结束连麦') }}</button>
+              <button @click="confirmKick(m)">{{ t('移出') }}</button>
             </div>
           </div>
           <p v-if="teacher && attendance.rows">
-            签到 {{ attendance.present }} / {{ attendance.expected }}
+            {{ t('签到') }} {{ attendance.present }} / {{ attendance.expected }}
           </p>
-          <p v-if="myGrant">全班将看到所选内容，请关闭私人信息。</p>
+          <p v-if="myGrant">{{ t('全班将看到所选内容，请关闭私人信息。') }}</p>
         </aside>
       </div>
       <footer class="controls">
         <button :disabled="!state.allowed.includes('mic')" @click="publish('mic')">
-          <Mic v-if="own('mic')" /><MicOff v-else />麦克风
+          <Mic v-if="own('mic')" /><MicOff v-else />{{ t('麦克风') }}
         </button>
         <button :disabled="!state.allowed.includes('camera')" @click="publish('camera')">
-          <Video v-if="own('camera')" /><VideoOff v-else />摄像头
+          <Video v-if="own('camera')" /><VideoOff v-else />{{ t('摄像头') }}
         </button>
         <button
           v-if="!teacher"
           @click="state.hand ? act('withdraw', { hand: state.hand }) : act('raise')"
         >
-          <Hand />{{ state.hand ? '撤回举手' : '举手' }}
+          <Hand />{{ state.hand ? t('撤回举手') : t('举手') }}
         </button>
         <button @click="share" :class="{ chosen: myGrant }"><ScreenShare />{{ screenLabel }}</button>
         <button
@@ -541,10 +553,10 @@ onUnmounted(() => {
         >
           <CheckSquare />{{
             attendance.status === 'OPEN'
-              ? '结束签到'
+              ? t('结束签到')
               : attendance.status === 'CLOSED'
-                ? '签到结束'
-                : '发起签到'
+                ? t('签到结束')
+                : t('发起签到')
           }}
         </button>
         <button
@@ -552,10 +564,10 @@ onUnmounted(() => {
           :disabled="attendance.status !== 'OPEN' || attendance.present"
           @click="attend('/sign')"
         >
-          <CheckSquare />{{ attendance.present ? '已签到' : '签到' }}
+          <CheckSquare />{{ attendance.present ? t('已签到') : t('签到') }}
         </button>
         <button class="danger" @click="leave(teacher)">
-          <LogOut />{{ teacher ? '结束课堂' : '离开课堂' }}
+          <LogOut />{{ teacher ? t('结束课堂') : t('离开课堂') }}
         </button>
       </footer>
     </template>
