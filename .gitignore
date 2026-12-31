@@ -1,0 +1,7 @@
+backend/target/
+media-server/node_modules/
+.env
+*.log
+private-files/
+frontend/node_modules/
+frontend/dist/

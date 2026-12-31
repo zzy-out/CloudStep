@@ -1,0 +1,8 @@
+{
+  "name": "cloudstep-media-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "scripts": { "start": "node server.js", "test": "node --test" },
+  "dependencies": { "mediasoup": "3.40.0" }
+}
